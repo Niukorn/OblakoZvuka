@@ -1,0 +1,34 @@
+name: Build OblakoZvuka VST3
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download WebView2 SDK
+        shell: pwsh
+        run: |
+          nuget install Microsoft.Web.WebView2 -Version 1.0.2903.40 -OutputDirectory WebView2
+
+      - name: Configure CMake
+        shell: pwsh
+        run: |
+          $wv2 = (Get-ChildItem -Directory "WebView2/Microsoft.Web.WebView2*").FullName
+          cmake -B build -G "Visual Studio 17 2022" -A x64 -DWEBVIEW2_DIR="$wv2"
+
+      - name: Build VST3 Plugin
+        run: cmake --build build --config Release --target OblakoZvuka_VST3 --parallel
+
+      - name: Upload OblakoZvuka.vst3
+        uses: actions/upload-artifact@v4
+        with:
+          name: OblakoZvuka-VST3-Windows
+          path: build/OblakoZvuka_artefacts/Release/VST3/OblakoZvuka.vst3
