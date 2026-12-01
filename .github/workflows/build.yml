@@ -22,7 +22,7 @@ jobs:
         shell: pwsh
         run: |
           $wv2 = (Get-ChildItem -Directory "WebView2/Microsoft.Web.WebView2*").FullName
-          cmake -B build -G "Visual Studio 17 2022" -A x64 -DWEBVIEW2_DIR="$wv2"
+          cmake -B build -A x64 -DWEBVIEW2_DIR="$wv2"
 
       - name: Build VST3 Plugin
         run: cmake --build build --config Release --target OblakoZvuka_VST3 --parallel
