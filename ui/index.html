@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ОблакоЗвука — AI Multi-FX</title>
+  <style>
+    :root {
+      --bg-body: #0e0c0a;
+      --chassis-top: #26221e;
+      --chassis-bot: #161311;
+      --wood-1: #3b2214;
+      --wood-2: #24130a;
+      --amber: #f5a623;
+      --amber-glow: rgba(245, 166, 35, 0.35);
+      --amber-soft: #d49b54;
+      --cream: #efe6d5;
+      --muted: #9a8f80;
+      --border: #3a332c;
+      --danger: #d9534f;
+    }
+    * { box-sizing: border-box; user-select: none; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0e0c0a;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      color: var(--cream);
+      overflow: hidden;
+    }
+    .plugin-shell {
+      position: relative;
+      width: 940px;
+      height: 560px;
+      display: flex;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.85);
+      overflow: hidden;
+    }
+    .wood-cheek {
+      width: 22px;
+      background: repeating-linear-gradient(90deg, var(--wood-1) 0px, var(--wood-2) 6px, #2e190e 12px);
+      box-shadow: inset 0 0 12px rgba(0, 0, 0, 0.7);
+      flex-shrink: 0;
+    }
+    .faceplate {
+      position: relative;
+      flex: 1;
+      background: linear-gradient(180deg, var(--chassis-top) 0%, var(--chassis-bot) 100%);
+      padding: 18px 22px;
+      border-left: 1px solid #4a3f35;
+      border-right: 1px solid #4a3f35;
+    }
+    .cracked-glass-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      opacity: 0.75;
+    }
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      z-index: 2;
+    }
+    .brand { display: flex; align-items: baseline; gap: 10px; }
+    .brand-name { font-size: 21px; font-weight: 700; letter-spacing: 0.06em; color: var(--cream); }
+    .brand-tag {
+      font-size: 11px; text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--amber); border: 1px solid rgba(245, 166, 35, 0.4);
+      padding: 2px 7px; border-radius: 4px; background: rgba(245, 166, 35, 0.08);
+    }
+    .header-controls { display: flex; align-items: center; gap: 10px; }
+    select, .icon-btn {
+      background: #14110f; color: var(--cream); border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 12px; font-size: 13px; outline: none; cursor: pointer;
+    }
+    .glass-display {
+      position: relative; margin: 14px 0 18px; padding: 12px 16px; border-radius: 8px;
+      background: linear-gradient(180deg, #1b150e 0%, #0e0b08 100%);
+      border: 1px solid #44392e; box-shadow: inset 0 6px 20px rgba(0, 0, 0, 0.9);
+      display: flex; align-items: center; justify-content: space-between; gap: 18px; overflow: hidden;
+    }
+    .vu-meter {
+      position: relative; width: 145px; height: 54px;
+      background: radial-gradient(ellipse at 50% 100%, #3a2a16 0%, #1a1209 75%);
+      border: 1px solid #524231; border-radius: 6px; overflow: hidden;
+    }
+    .vu-scale {
+      position: absolute; inset: 5px 8px auto; display: flex; justify-content: space-between;
+      font-size: 9px; font-family: monospace; color: #d9b88c;
+    }
+    .vu-scale span:last-child { color: var(--danger); font-weight: bold; }
+    .vu-needle {
+      position: absolute; bottom: -6px; left: 50%; width: 2px; height: 48px;
+      background: var(--amber); box-shadow: 0 0 8px var(--amber);
+      transform-origin: bottom center; transform: rotate(-35deg); transition: transform 0.12s ease-out;
+    }
+    .ai-status-box { flex: 1; z-index: 2; }
+    .ai-status-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--amber); margin-bottom: 4px; }
+    .ai-status-text { font-size: 13px; line-height: 1.4; color: var(--cream); user-select: text; }
+    .knobs-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px 12px;
+      margin-bottom: 16px; position: relative; z-index: 2;
+    }
+    .knob-card {
+      background: rgba(15, 12, 10, 0.55); border: 1px solid #2e2822; border-radius: 8px;
+      padding: 10px 8px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .knob-label { font-size: 11.5px; font-weight: 600; letter-spacing: 0.04em; color: var(--muted); text-transform: uppercase; }
+    .knob-wrap { position: relative; width: 64px; height: 64px; cursor: ns-resize; }
+    .knob-svg { width: 64px; height: 64px; transform: rotate(135deg); }
+    .knob-track { fill: none; stroke: #2c2620; stroke-width: 5; stroke-linecap: round; }
+    .knob-arc { fill: none; stroke: var(--amber); stroke-width: 5; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--amber-glow)); }
+    .knob-cap {
+      position: absolute; top: 10px; left: 10px; width: 44px; height: 44px; border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #443c35 0%, #1c1815 70%, #0e0c0a 100%);
+      border: 2px solid #54493f; box-shadow: 0 4px 10px rgba(0, 0, 0, 0.8);
+    }
+    .knob-pointer {
+      position: absolute; top: 5px; left: 50%; width: 3px; height: 13px; margin-left: -1.5px;
+      border-radius: 2px; background: var(--cream); box-shadow: 0 0 5px var(--amber);
+    }
+    .knob-value {
+      font-family: Consolas, monospace; font-size: 12px; color: var(--amber-soft);
+      background: #120f0d; padding: 2px 8px; border-radius: 4px; border: 1px solid #2b241e;
+    }
+    .ai-bar { display: flex; gap: 10px; position: relative; z-index: 2; }
+    .ai-input {
+      flex: 1; background: #110e0c; border: 1px solid #443a30; border-radius: 8px;
+      padding: 10px 14px; color: var(--cream); font-size: 13.5px; outline: none; user-select: text;
+    }
+    .btn-primary, .btn-mic {
+      border: none; border-radius: 8px; padding: 0 16px; font-size: 13.5px; font-weight: 600; cursor: pointer;
+    }
+    .btn-primary { background: linear-gradient(180deg, #f5a623 0%, #c87b12 100%); color: #16110a; }
+    .btn-mic { background: #241f1b; color: var(--cream); border: 1px solid #443a30; }
+    .btn-mic.listening { background: var(--danger); border-color: var(--danger); color: #fff; }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75);
+      display: none; align-items: center; justify-content: center; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 400px; background: #1d1916; border: 1px solid #4a3f35; border-radius: 10px; padding: 18px;
+    }
+    .modal h3 { margin: 0 0 8px; font-size: 15px; color: var(--amber); }
+    .modal p { margin: 0 0 12px; font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .modal input {
+      width: 100%; padding: 9px; border-radius: 6px; border: 1px solid var(--border);
+      background: #110e0c; color: var(--cream); margin-bottom: 12px; user-select: text;
+    }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  </style>
+</head>
+<body>
+<div class="plugin-shell">
+  <div class="wood-cheek"></div>
+  <div class="faceplate">
+    <svg class="cracked-glass-overlay" viewBox="0 0 880 540" preserveAspectRatio="none">
+      <g stroke="rgba(255,245,230,0.22)" stroke-width="1.2" fill="none">
+        <path d="M 880 35 L 820 68 L 775 58 L 735 92 L 710 85" />
+        <path d="M 820 68 L 805 112 L 832 145" />
+        <path d="M 775 58 L 760 22" />
+      </g>
+      <g stroke="rgba(255,255,255,0.28)" stroke-width="1" fill="none">
+        <path d="M 195 76 L 218 108 L 210 135 L 235 162" />
+        <path d="M 218 108 L 252 114" />
+      </g>
+      <g stroke="rgba(255,240,220,0.16)" stroke-width="1" fill="none">
+        <path d="M 0 470 L 42 492 L 78 485 L 105 520" />
+      </g>
+    </svg>
+    <div class="header">
+      <div class="brand">
+        <span class="brand-name">ОБЛАКОЗВУКА</span>
+        <span class="brand-tag">AI Analog Multi-FX</span>
+      </div>
+      <div class="header-controls">
+        <select id="presetSelect"></select>
+        <button class="icon-btn" id="settingsBtn">API</button>
+      </div>
+    </div>
+    <div class="glass-display">
+      <div class="vu-meter">
+        <div class="vu-scale"><span>-20</span><span>-10</span><span>-3</span><span>0</span><span>+3</span></div>
+        <div class="vu-needle" id="vuNeedle"></div>
+      </div>
+      <div class="ai-status-box">
+        <div class="ai-status-label" id="modeBadge">ИИ-Ассистент • Демо-режим</div>
+        <div class="ai-status-text" id="aiStatus">Опиши желаемый звук или нажми «Голос».</div>
+      </div>
+    </div>
+    <div class="knobs-grid" id="knobsGrid"></div>
+    <div class="ai-bar">
+      <button class="btn-mic" id="micBtn">Голос</button>
+      <input type="text" id="aiInput" class="ai-input" placeholder="Например: сделай вокал теплее, убери гул и добавь воздуха..." />
+      <button class="btn-primary" id="applyBtn">Применить</button>
+    </div>
+  </div>
+  <div class="wood-cheek"></div>
+</div>
+<div class="modal-backdrop" id="modalBackdrop">
+  <div class="modal">
+    <h3>Подключение Gemini API</h3>
+    <p>Вставь бесплатный ключ из Google AI Studio. Без ключа работает встроенный локальный режим.</p>
+    <input type="password" id="apiKeyInput" placeholder="AIzaSy..." />
+    <div class="modal-actions">
+      <button class="icon-btn" id="closeModalBtn">Отмена</button>
+      <button class="btn-primary" id="saveKeyBtn" style="padding:7px 14px;">Сохранить</button>
+    </div>
+  </div>
+</div>
+<script>
+  const PARAMS = [
+    { id: 'lowCut', label: 'Срез низа',  min: 20,  max: 300, unit: ' Гц', default: 40 },
+    { id: 'air',    label: 'Воздух',     min: -6,  max: 12,  unit: ' дБ', default: 1 },
+    { id: 'comp',   label: 'Компрессия', min: 0,   max: 100, unit: '%',   default: 20 },
+    { id: 'drive',  label: 'Лампа',      min: 0,   max: 100, unit: '%',   default: 15 },
+    { id: 'width',  label: 'Стерео',     min: 0,   max: 200, unit: '%',   default: 100 },
+    { id: 'delay',  label: 'Дилей',      min: 0,   max: 100, unit: '%',   default: 10 },
+    { id: 'reverb', label: 'Реверб',     min: 0,   max: 100, unit: '%',   default: 15 },
+    { id: 'mix',    label: 'Общий микс', min: 0,   max: 100, unit: '%',   default: 100 }
+  ];
+  const PRESETS = {
+    'Инициализация':     { lowCut: 20,  air: 0,  comp: 0,  drive: 0,  width: 100, delay: 0,  reverb: 0,  mix: 100 },
+    'Теплый вокал':      { lowCut: 95,  air: 5,  comp: 48, drive: 26, width: 115, delay: 18, reverb: 24, mix: 100 },
+    'Трэп-воздух':       { lowCut: 120, air: 9,  comp: 62, drive: 35, width: 135, delay: 32, reverb: 28, mix: 100 },
+    'Винтажная пленка':  { lowCut: 65,  air: -3, comp: 40, drive: 58, width: 85,  delay: 14, reverb: 20, mix: 90  },
+    'Лоу-фай стекло':    { lowCut: 160, air: -5, comp: 55, drive: 68, width: 70,  delay: 25, reverb: 45, mix: 85  },
+    'Широкий пэд':       { lowCut: 80,  air: 4,  comp: 25, drive: 18, width: 175, delay: 42, reverb: 65, mix: 100 },
+    'Панч на барабаны':  { lowCut: 35,  air: 3,  comp: 74, drive: 44, width: 105, delay: 0,  reverb: 8,  mix: 75  },
+    'Мастер-склейка':    { lowCut: 30,  air: 2,  comp: 28, drive: 16, width: 112, delay: 0,  reverb: 4,  mix: 100 }
+  };
+  const state = {};
+  PARAMS.forEach(p => state[p.id] = p.default);
+
+  function syncToJUCE() {
+    if (window.__JUCE__ && window.__JUCE__.backend) {
+      window.__JUCE__.backend.emitEvent('paramsChanged', state);
+    }
+  }
+
+  const knobsGrid = document.getElementById('knobsGrid');
+  const knobElements = {};
+  const ARC_LEN = 2 * Math.PI * 26 * 0.75;
+
+  PARAMS.forEach(p => {
+    const card = document.createElement('div');
+    card.className = 'knob-card';
+    card.innerHTML = `
+      <div class="knob-label">${p.label}</div>
+      <div class="knob-wrap" data-id="${p.id}">
+        <svg class="knob-svg" viewBox="0 0 64 64">
+          <circle class="knob-track" cx="32" cy="32" r="26" stroke-dasharray="${ARC_LEN} 300" />
+          <circle class="knob-arc" cx="32" cy="32" r="26" stroke-dasharray="0 300" />
+        </svg>
+        <div class="knob-cap"><div class="knob-pointer"></div></div>
+      </div>
+      <div class="knob-value" id="val-${p.id}"></div>
+    `;
+    knobsGrid.appendChild(card);
+    const wrap = card.querySelector('.knob-wrap');
+    knobElements[p.id] = {
+      arc: card.querySelector('.knob-arc'),
+      cap: card.querySelector('.knob-cap'),
+      val: card.querySelector('.knob-value')
+    };
+    let startY = 0, startVal = 0;
+    wrap.addEventListener('mousedown', e => {
+      startY = e.clientY; startVal = state[p.id];
+      const onMove = ev => {
+        const delta = (startY - ev.clientY) / 140;
+        const next = Math.min(p.max, Math.max(p.min, startVal + delta * (p.max - p.min)));
+        setParam(p.id, Math.round(next));
+      };
+      const onUp = () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp); };
+      window.addEventListener('mousemove', onMove);
+      window.addEventListener('mouseup', onUp);
+    });
+    wrap.addEventListener('dblclick', () => setParam(p.id, p.default));
+  });
+
+  function setParam(id, value) {
+    const p = PARAMS.find(x => x.id === id);
+    if (!p) return;
+    const clamped = Math.min(p.max, Math.max(p.min, Number(value)));
+    state[id] = clamped;
+    const norm = (clamped - p.min) / (p.max - p.min);
+    const el = knobElements[id];
+    el.arc.setAttribute('stroke-dasharray', `${norm * ARC_LEN} 300`);
+    el.cap.style.transform = `rotate(${-135 + norm * 270}deg)`;
+    el.val.textContent = `${Math.round(clamped)}${p.unit}`;
+    syncToJUCE();
+  }
+
+  function applyState(obj) { Object.keys(obj).forEach(k => setParam(k, obj[k])); }
+
+  const presetSelect = document.getElementById('presetSelect');
+  Object.keys(PRESETS).forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name; opt.textContent = name;
+    presetSelect.appendChild(opt);
+  });
+  presetSelect.addEventListener('change', () => {
+    applyState(PRESETS[presetSelect.value]);
+    setStatus(`Загружен пресет «${presetSelect.value}».`);
+  });
+
+  const vuNeedle = document.getElementById('vuNeedle');
+  setInterval(() => {
+    const energy = (state.drive * 0.4 + state.comp * 0.35 + state.air * 2) / 100;
+    const angle = Math.min(42, Math.max(-42, -26 + energy * 48 + (Math.random() - 0.5) * 14));
+    vuNeedle.style.transform = `rotate(${angle}deg)`;
+  }, 130);
+
+  const aiStatus = document.getElementById('aiStatus');
+  const modeBadge = document.getElementById('modeBadge');
+  const aiInput = document.getElementById('aiInput');
+  function setStatus(t) { aiStatus.textContent = t; }
+  function updateModeBadge() {
+    modeBadge.textContent = localStorage.getItem('oblako_gemini_key') ? 'ИИ-Ассистент • Gemini API' : 'ИИ-Ассистент • Демо-режим';
+  }
+
+  function localAI(prompt) {
+    const q = prompt.toLowerCase();
+    const next = { ...state };
+    const notes = [];
+    if (q.includes('лоу') || q.includes('lofi') || q.includes('винтаж')) { Object.assign(next, PRESETS['Лоу-фай стекло']); notes.push('винтажный лоу-фай'); }
+    if (q.includes('вокал')) { Object.assign(next, PRESETS['Теплый вокал']); notes.push('базу под вокал'); }
+    if (q.includes('ярч') || q.includes('воздух') || q.includes('верх')) { next.air = Math.min(12, next.air + 5); notes.push('добавил воздуха'); }
+    if (q.includes('тепл') || q.includes('ламп') || q.includes('гряз')) { next.drive = Math.min(100, next.drive + 35); notes.push('накрутил лампу'); }
+    if (q.includes('гул') || q.includes('бубн') || q.includes('низ')) { next.lowCut = Math.max(110, next.lowCut + 45); notes.push('подрезал низ'); }
+    if (q.includes('шир') || q.includes('стерео')) { next.width = Math.min(200, next.width + 45); notes.push('расширил стерео'); }
+    if (q.includes('ревер') || q.includes('пространств') || q.includes('объем')) { next.reverb = Math.min(100, next.reverb + 35); notes.push('добавил реверб'); }
+    if (q.includes('диле') || q.includes('эхо')) { next.delay = Math.min(100, next.delay + 30); notes.push('подмешал дилей'); }
+    if (q.includes('плотн') || q.includes('панч') || q.includes('компресс')) { next.comp = Math.min(100, next.comp + 35); notes.push('усилил компрессию'); }
+    applyState(next);
+    setStatus(notes.length ? `Готово: ${notes.join(', ')}.` : 'Команда принята. Для сложных описаний подключи ключ Gemini API (кнопка API).');
+  }
+
+  async function runAI() {
+    const prompt = aiInput.value.trim();
+    if (!prompt) return;
+    const apiKey = localStorage.getItem('oblako_gemini_key');
+    if (!apiKey) { localAI(prompt); return; }
+    setStatus('ОблакоЗвука настраивает звук...');
+    const systemPrompt = `Ты звукорежиссер внутри плагина ОблакоЗвука. Верни строго JSON:
+{"params":{"lowCut":20..300,"air":-6..12,"comp":0..100,"drive":0..100,"width":0..200,"delay":0..100,"reverb":0..100,"mix":0..100},"comment":"короткий ответ по-русски до 14 слов"}
+Текущие значения: ${JSON.stringify(state)}. Запрос: ${prompt}`;
+    try {
+      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: systemPrompt }] }], generationConfig: { responseMimeType: 'application/json' } })
+      });
+      const data = await res.json();
+      const parsed = JSON.parse(data?.candidates?.[0]?.content?.parts?.[0]?.text);
+      if (parsed.params) applyState(parsed.params);
+      setStatus(parsed.comment || 'Настройки обновлены.');
+    } catch {
+      setStatus('Ошибка API — применил локальный режим.');
+      localAI(prompt);
+    }
+  }
+
+  document.getElementById('applyBtn').addEventListener('click', runAI);
+  aiInput.addEventListener('keydown', e => { if (e.key === 'Enter') runAI(); });
+
+  const micBtn = document.getElementById('micBtn');
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (SR) {
+    const rec = new SR(); rec.lang = 'ru-RU';
+    rec.onstart = () => { micBtn.classList.add('listening'); setStatus('Слушаю команду...'); };
+    rec.onend = () => micBtn.classList.remove('listening');
+    rec.onresult = e => { aiInput.value = e.results[0][0].transcript; runAI(); };
+    micBtn.addEventListener('click', () => rec.start());
+  } else { micBtn.disabled = true; }
+
+  const modal = document.getElementById('modalBackdrop');
+  const apiKeyInput = document.getElementById('apiKeyInput');
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    apiKeyInput.value = localStorage.getItem('oblako_gemini_key') || '';
+    modal.classList.add('open');
+  });
+  document.getElementById('closeModalBtn').addEventListener('click', () => modal.classList.remove('open'));
+  document.getElementById('saveKeyBtn').addEventListener('click', () => {
+    const v = apiKeyInput.value.trim();
+    if (v) localStorage.setItem('oblako_gemini_key', v); else localStorage.removeItem('oblako_gemini_key');
+    updateModeBadge(); modal.classList.remove('open');
+  });
+
+  applyState(PRESETS['Теплый вокал']);
+  presetSelect.value = 'Теплый вокал';
+  updateModeBadge();
+</script>
+</body>
+</html>
